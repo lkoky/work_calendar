@@ -26,3 +26,27 @@ CREATE TABLE IF NOT EXISTS week_summaries (
 
 -- 创建周汇总表索引
 CREATE INDEX IF NOT EXISTS idx_week_summaries_week_end_date ON week_summaries(week_end_date);
+
+-- 创建法定节假日表
+CREATE TABLE IF NOT EXISTS holidays (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    year INTEGER NOT NULL, -- 节假日所属年份
+    day TEXT NOT NULL UNIQUE, -- 节假日日期，格式：YYYY-MM-DD
+    holiday_code TEXT NOT NULL, -- YD/CJ/QMJ/LDJ/DWJ/ZQJ/GQJ
+    holiday_code_text TEXT NOT NULL, -- 节日中文名称
+    holiday_seq INTEGER NOT NULL DEFAULT 1, -- 同一节日内按日期排序的序号
+    workday TEXT NOT NULL DEFAULT '', -- 调休上班日期，无调休则为空字符串
+    status INTEGER NOT NULL DEFAULT 1, -- 1 启用，0 停用
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_holidays_year ON holidays(year);
+CREATE INDEX IF NOT EXISTS idx_holidays_workday ON holidays(workday);
+
+-- 创建日期状态表，保存工作日、补班、请假、休息、节假日、加班状态
+CREATE TABLE IF NOT EXISTS day_statuses (
+    date TEXT PRIMARY KEY, -- 日期，格式：YYYY-MM-DD
+    status TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

@@ -1,73 +1,41 @@
-﻿<template>
+<template>
   <div class="calendar-container">
     <!-- 年月切换栏 -->
     <div class="calendar-header">
-      <button @click="changeMonth(-1)" class="nav-btn">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="15 18 9 12 15 6"></polyline>
-        </svg>
-      </button>
-      <h2 class="header-title">
-        <span class="year">{{ currentYear }}</span>
-        <span class="divider">·</span>
-        <span class="month">{{ currentMonth }}月</span>
-      </h2>
-      <button @click="changeMonth(1)" class="nav-btn">
-        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="9 18 15 12 9 6"></polyline>
-        </svg>
-      </button>
-      
-      <!-- 导出按钮 -->
-      <div class="export-buttons">
-        <button @click="exportCurrentMonth" class="export-btn">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
+      <div class="month-navigation">
+        <button @click="changeMonth(-1)" class="nav-btn" title="上一月">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="15 18 9 12 15 6"></polyline>
           </svg>
-          导出当月
         </button>
-        <button @click="exportCurrentYear" class="export-btn year">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-            <polyline points="7 10 12 15 17 10"></polyline>
-            <line x1="12" y1="15" x2="12" y2="3"></line>
+        <h2 class="header-title">
+          <span class="year">{{ currentYear }}</span>
+          <span class="divider">·</span>
+          <span class="month">{{ currentMonth }}月</span>
+        </h2>
+        <button @click="changeMonth(1)" class="nav-btn" title="下一月">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polyline points="9 18 15 12 9 6"></polyline>
           </svg>
-          导出整年
         </button>
       </div>
 
-      <!-- 设置按钮 + 主题选择 -->
-      <div class="settings-wrap">
-        <button @click="toggleThemePanel" class="settings-btn" :title="'当前主题：' + themeLabel">
+      <div class="header-actions">
+        <button @click="showStatisticsModal = true" class="statistics-btn">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="4" y1="20" x2="4" y2="10"></line>
+            <line x1="10" y1="20" x2="10" y2="4"></line>
+            <line x1="16" y1="20" x2="16" y2="14"></line>
+            <line x1="22" y1="20" x2="2" y2="20"></line>
+          </svg>
+          统计报表
+        </button>
+        <button @click="openSettings" class="settings-btn" :title="'设置 · 当前主题：' + themeLabel">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"></circle>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
           </svg>
         </button>
-        <!-- 主题选择面板 -->
-        <div v-if="showThemePanel" class="theme-panel" @click.stop>
-          <div class="theme-panel-title">选择风格</div>
-          <button 
-            @click="applyTheme('night')" 
-            class="theme-option" 
-            :class="{ active: currentTheme === 'night' }"
-          >
-            <span class="theme-dot night"></span>
-            <span class="theme-name">星夜</span>
-            <span class="theme-desc">深邃静谧</span>
-          </button>
-          <button 
-            @click="applyTheme('sunny')" 
-            class="theme-option" 
-            :class="{ active: currentTheme === 'sunny' }"
-          >
-            <span class="theme-dot sunny"></span>
-            <span class="theme-name">暖阳</span>
-            <span class="theme-desc">明亮清新</span>
-          </button>
-        </div>
       </div>
     </div>
     
@@ -88,15 +56,33 @@
             v-for="day in week" 
             :key="day.date" 
             class="day-cell"
-            :class="{ 
-              'other-month': !day.isCurrentMonth, 
-              'today': day.isToday,
-              'weekend': day.weekday === 0 || day.weekday === 6
-            }"
+            :class="[
+              {
+                'other-month': !day.isCurrentMonth,
+                'today': day.isToday,
+                'selected-day': selectedDate === day.date,
+                'weekend': day.weekday === 0 || day.weekday === 6
+              },
+              `status-${getDayStateInfo(day.date).currentStatus}`
+            ]"
             @click="handleDayClick(day)"
           >
             <div class="day-number">
               <span class="date-num">{{ day.day }}</span>
+              <!-- 状态切换按钮：与日期、周几同行，居中显示 -->
+              <div class="day-status-buttons" @click.stop>
+                <button
+                  v-for="option in getDayStateInfo(day.date).options"
+                  :key="option.value"
+                  class="day-status-btn"
+                  :class="[`opt-${option.value}`, { active: getDayStateInfo(day.date).currentStatus === option.value }]"
+                  :disabled="statusSavingDate === day.date"
+                  :title="option.label"
+                  @click.stop="changeDayStatus(day.date, option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              </div>
               <span class="weekday-label">{{ getWeekdayLabel(day.weekday) }}</span>
             </div>
             
@@ -150,12 +136,13 @@
         
         <div class="modal-body" style="padding:0">
           <div class="modal-task-section">
-            <MdEditor 
-              v-model="editContent" 
+            <MdEditor
+              v-model="editContent"
               placeholder="请输入任务内容（支持 Markdown 格式）..."
               language="zh-CN"
               :toolbars="editorToolbars"
               :screenfull="true"
+              :preview="false"
               :style="{ height: '500px' }"
               class="md-editor"
             />
@@ -219,11 +206,12 @@
       
       <div class="modal-body" style="padding:0">
         <div class="modal-task-section" style="padding:0">
-          <MdEditor 
-            v-model="summaryContent" 
+          <MdEditor
+            v-model="summaryContent"
             placeholder="点击'重新汇总'按钮生成周汇总..."
             language="zh-CN"
             :toolbars="editorToolbars"
+            :preview="false"
             :style="{ height: '500px' }"
             class="md-editor"
           />
@@ -260,13 +248,151 @@
       </div>
     </div>
   </div>
+
+  <!-- 设置弹窗：外观风格与数据管理 -->
+  <div v-if="showSettingsModal" class="modal-overlay" @click.self="showSettingsModal = false">
+    <div class="modal-content settings-modal">
+      <div class="modal-header">
+        <h3>设置</h3>
+        <button @click="showSettingsModal = false" class="close-btn">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="settings-body">
+        <section class="settings-section">
+          <h4>外观风格</h4>
+          <div class="settings-theme-grid">
+            <button
+              @click="applyTheme('night')"
+              class="theme-option"
+              :class="{ active: currentTheme === 'night' }"
+            >
+              <span class="theme-dot night"></span>
+              <span class="theme-name">星夜</span>
+              <span class="theme-desc">深邃静谧</span>
+            </button>
+            <button
+              @click="applyTheme('sunny')"
+              class="theme-option"
+              :class="{ active: currentTheme === 'sunny' }"
+            >
+              <span class="theme-dot sunny"></span>
+              <span class="theme-name">暖阳</span>
+              <span class="theme-desc">明亮清新</span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section">
+          <h4>数据管理</h4>
+          <div class="data-management-grid">
+            <button class="data-management-btn holiday" @click="openHolidayManager">
+              <span class="management-title">节假日管理</span>
+              <span class="management-desc">维护法定节假日与调休补班日期</span>
+            </button>
+            <button class="data-management-btn" @click="exportCurrentMonth">
+              <span class="management-title">导出当月</span>
+              <span class="management-desc">导出 {{ currentYear }} 年 {{ currentMonth }} 月日历</span>
+            </button>
+            <button class="data-management-btn year" @click="exportCurrentYear">
+              <span class="management-title">导出当年</span>
+              <span class="management-desc">导出 {{ currentYear }} 年全年日历</span>
+            </button>
+          </div>
+        </section>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全年按月统计报表 -->
+  <div v-if="showStatisticsModal" class="modal-overlay" @click.self="showStatisticsModal = false">
+    <div class="modal-content statistics-modal">
+      <div class="modal-header">
+        <h3>{{ currentYear }} 年统计报表</h3>
+        <button @click="showStatisticsModal = false" class="close-btn">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="statistics-body">
+        <div class="statistics-tip">按当前日期状态统计；工作日包含补班，休息日包含法定节假日。</div>
+        <table class="statistics-table">
+          <thead>
+            <tr>
+              <th>月份</th>
+              <th>工作日</th>
+              <th>请假日</th>
+              <th>休息日</th>
+              <th>加班日</th>
+              <th>合计</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="item in yearlyStatistics" :key="item.month">
+              <td>{{ item.month }} 月</td>
+              <td>{{ item.workday }}</td>
+              <td>{{ item.leave }}</td>
+              <td>{{ item.rest }}</td>
+              <td>{{ item.overtime }}</td>
+              <td>{{ item.total }}</td>
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td>全年合计</td>
+              <td>{{ yearlyTotals.workday }}</td>
+              <td>{{ yearlyTotals.leave }}</td>
+              <td>{{ yearlyTotals.rest }}</td>
+              <td>{{ yearlyTotals.overtime }}</td>
+              <td>{{ yearlyTotals.total }}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <HolidayManager
+    v-if="showHolidayManager"
+    :holidays="holidays"
+    @changed="fetchHolidays"
+    @close="showHolidayManager = false"
+  />
 </template>
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue';
-import { getTasks, createTask, summarizeWeekTasks, getWeekSummary, regenerateWeekSummary, saveWeekSummary } from '../api';
-import { MdEditor } from 'md-editor-v3';
+import {
+  getTasks,
+  createTask,
+  getWeekSummary,
+  regenerateWeekSummary,
+  saveWeekSummary,
+  getHolidays,
+  getDayStatuses,
+  saveDayStatus,
+  type Holiday,
+  type DayStatusType,
+} from '../api';
+import HolidayManager from './HolidayManager.vue';
+import { MdEditor, config, zh_CN } from 'md-editor-v3';
 import 'md-editor-v3/lib/style.css';
+
+// 覆盖编辑器原生「预览」按钮文案为「分屏预览」，其余沿用中文语言包
+config({
+  editorConfig: {
+    languageUserDefined: {
+      'zh-CN': {
+        ...zh_CN,
+        toolbarTips: { ...zh_CN.toolbarTips, preview: '分屏预览' },
+      },
+    },
+  },
+});
 import * as XLSX from 'xlsx';
 import MarkdownIt from 'markdown-it';
 
@@ -277,16 +403,32 @@ const md = new MarkdownIt({
   linkify: true,
 });
 
-const getTodayStr = () => new Date().toISOString().split('T')[0];
+/** 将 Date 转换为本地时区的 YYYY-MM-DD 字符串 */
+const formatDateString = (date: Date): string => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+/** 获取本地时区的今天日期 */
+const getTodayStr = () => formatDateString(new Date());
 
 // 响应式数据
 const currentDate = ref(new Date());
 const todayStr = ref(getTodayStr());
+const selectedDate = ref(todayStr.value);
 let todayCheckTimer: number | undefined;
 const tasks = ref<any[]>([]);
+const holidays = ref<Holiday[]>([]);
+const dayStatuses = ref<Record<string, DayStatusType>>({});
+const statusSavingDate = ref('');
 const showEditModal = ref(false);
 const editDate = ref('');
 const editContent = ref('');
+const showSettingsModal = ref(false);
+const showHolidayManager = ref(false);
+const showStatisticsModal = ref(false);
 
 // 周汇总弹窗
 const showSummaryModal = ref(false);
@@ -297,19 +439,19 @@ const isSaving = ref(false);
 
 // ===== 主题系统 =====
 const currentTheme = ref<'night' | 'sunny'>('night');
-const showThemePanel = ref(false);
 const THEME_LABEL: Record<string, string> = { night: '星夜', sunny: '暖阳' };
 const themeLabel = computed(() => THEME_LABEL[currentTheme.value]);
 
-/** 切换主题选择面板显示 */
-const toggleThemePanel = () => { showThemePanel.value = !showThemePanel.value; };
+/** 打开设置弹窗 */
+const openSettings = () => {
+  showSettingsModal.value = true;
+};
 
 /** 应用指定主题：设置 data-theme + 持久化到 localStorage */
 const applyTheme = (theme: 'night' | 'sunny') => {
   currentTheme.value = theme;
   document.documentElement.setAttribute('data-theme', theme);
   localStorage.setItem('work_calendar_theme', theme);
-  showThemePanel.value = false;
 };
 
 /** 初始化主题：从 localStorage 读取，或默认星夜 */
@@ -320,12 +462,10 @@ const initTheme = () => {
   document.documentElement.setAttribute('data-theme', theme);
 };
 
-// 点击面板外部关闭
-const handlePanelClickOutside = (e: MouseEvent) => {
-  const target = e.target as HTMLElement;
-  if (!target.closest('.settings-wrap')) {
-    showThemePanel.value = false;
-  }
+/** 从数据管理中打开节假日管理弹窗 */
+const openHolidayManager = () => {
+  showSettingsModal.value = false;
+  showHolidayManager.value = true;
 };
 
 // Markdown 编辑器工具栏配置
@@ -353,12 +493,165 @@ const editorToolbars = [
   '=',
   'pageFullscreen',
   'fullscreen',
-  'syncScroll'
+  'syncScroll',
+  // 编辑器原生的「编辑 / 分屏预览」切换，默认仅编辑（preview=false）
+  'preview'
 ];
 
 // 计算当前年月
 const currentYear = computed(() => currentDate.value.getFullYear());
 const currentMonth = computed(() => currentDate.value.getMonth() + 1);
+
+interface DayStateOption {
+  value: DayStatusType;
+  label: string;
+}
+
+interface DayStateInfo {
+  baseStatus: DayStatusType;
+  currentStatus: DayStatusType;
+  currentLabel: string;
+  options: DayStateOption[];
+}
+
+// 仅启用状态的节假日参与日历展示和默认状态计算
+const holidayMap = computed(() => {
+  const result = new Map<string, Holiday>();
+  holidays.value.filter(item => item.status === 1).forEach(item => result.set(item.day, item));
+  return result;
+});
+
+// 从每个节日的 workday 字段反向建立补班日期索引
+const makeupDayMap = computed(() => {
+  const result = new Map<string, Holiday>();
+  holidays.value
+    .filter(item => item.status === 1 && item.workday)
+    .forEach(item => {
+      if (!result.has(item.workday)) result.set(item.workday, item);
+    });
+  return result;
+});
+
+/** 获取指定日期对应的启用节假日 */
+const getHolidayByDate = (date: string): Holiday | undefined => holidayMap.value.get(date);
+
+/** 获取指定日期对应的补班配置 */
+const getMakeupByDate = (date: string): Holiday | undefined => makeupDayMap.value.get(date);
+
+/** 根据节假日、补班与星期规则计算当天状态及两个可用切换项 */
+const getDayStateInfo = (date: string): DayStateInfo => {
+  const holiday = getHolidayByDate(date);
+  const makeup = getMakeupByDate(date);
+  const weekday = new Date(`${date}T00:00:00`).getDay();
+  let baseStatus: DayStatusType;
+  let options: DayStateOption[];
+
+  if (holiday) {
+    baseStatus = 'holiday';
+    options = [
+      { value: 'holiday', label: holiday.holidayCodeText },
+      { value: 'overtime', label: '加班' },
+    ];
+  } else if (makeup) {
+    baseStatus = 'makeup';
+    options = [
+      { value: 'makeup', label: '补班' },
+      { value: 'leave', label: '请假' },
+    ];
+  } else if (weekday === 0 || weekday === 6) {
+    baseStatus = 'rest';
+    options = [
+      { value: 'rest', label: '休息日' },
+      { value: 'overtime', label: '加班' },
+    ];
+  } else {
+    baseStatus = 'workday';
+    options = [
+      { value: 'workday', label: '工作日' },
+      { value: 'leave', label: '请假' },
+    ];
+  }
+
+  const savedStatus = dayStatuses.value[date];
+  const currentStatus = options.some(option => option.value === savedStatus) ? savedStatus : baseStatus;
+  const currentOption = options.find(option => option.value === currentStatus) || options[0];
+  return {
+    baseStatus,
+    currentStatus,
+    currentLabel: currentOption.label,
+    options,
+  };
+};
+
+/** 保存指定日期的状态，并同步刷新日历标记与统计 */
+const changeDayStatus = async (date: string, status: DayStatusType) => {
+  if (statusSavingDate.value === date || getDayStateInfo(date).currentStatus === status) return;
+  statusSavingDate.value = date;
+  try {
+    await saveDayStatus(date, status);
+    dayStatuses.value = { ...dayStatuses.value, [date]: status };
+    selectedDate.value = date;
+  } catch (error) {
+    console.error('保存日期状态失败:', error);
+    alert(error instanceof Error ? error.message : '保存日期状态失败');
+  } finally {
+    statusSavingDate.value = '';
+  }
+};
+
+/** 获取全部节假日，供日历与管理弹窗共用 */
+const fetchHolidays = async () => {
+  try {
+    holidays.value = await getHolidays();
+  } catch (error) {
+    console.error('获取节假日失败:', error);
+  }
+};
+
+/** 获取全部日期状态并转换为日期索引 */
+const fetchDayStatuses = async () => {
+  try {
+    const result = await getDayStatuses();
+    dayStatuses.value = Object.fromEntries(result.map(item => [item.date, item.status]));
+  } catch (error) {
+    console.error('获取日期状态失败:', error);
+  }
+};
+
+// 按自然月汇总四种统计维度，补班计入工作日，法定节假日计入休息日
+const yearlyStatistics = computed(() => {
+  const result = [] as Array<{
+    month: number;
+    workday: number;
+    leave: number;
+    rest: number;
+    overtime: number;
+    total: number;
+  }>;
+  for (let month = 1; month <= 12; month++) {
+    const daysInMonth = new Date(currentYear.value, month, 0).getDate();
+    const item = { month, workday: 0, leave: 0, rest: 0, overtime: 0, total: daysInMonth };
+    for (let day = 1; day <= daysInMonth; day++) {
+      const date = formatDateString(new Date(currentYear.value, month - 1, day));
+      const status = getDayStateInfo(date).currentStatus;
+      if (status === 'workday' || status === 'makeup') item.workday++;
+      else if (status === 'leave') item.leave++;
+      else if (status === 'overtime') item.overtime++;
+      else item.rest++;
+    }
+    result.push(item);
+  }
+  return result;
+});
+
+// 全年合计随各月状态统计自动更新
+const yearlyTotals = computed(() => yearlyStatistics.value.reduce((total, item) => ({
+  workday: total.workday + item.workday,
+  leave: total.leave + item.leave,
+  rest: total.rest + item.rest,
+  overtime: total.overtime + item.overtime,
+  total: total.total + item.total,
+}), { workday: 0, leave: 0, rest: 0, overtime: 0, total: 0 }));
 
 // 生成日历数据
 const calendarWeeks = computed(() => {
@@ -404,11 +697,15 @@ const calendarWeeks = computed(() => {
   return weeks;
 });
 
-// 切换月份
+/** 切换月份，并将头部状态定位到当月今天或每月一日 */
 const changeMonth = (delta: number) => {
   const newDate = new Date(currentDate.value);
+  newDate.setDate(1);
   newDate.setMonth(newDate.getMonth() + delta);
   currentDate.value = newDate;
+  const isTodayMonth = newDate.getFullYear() === new Date().getFullYear()
+    && newDate.getMonth() === new Date().getMonth();
+  selectedDate.value = isTodayMonth ? todayStr.value : formatDateString(newDate);
   fetchTasks();
 };
 
@@ -445,8 +742,9 @@ const getMergedTaskContent = (date: string): string => {
   return morning || afternoon;
 };
 
-// 处理日期点击
+/** 选中日期并打开当日任务编辑弹窗 */
 const handleDayClick = (day: any) => {
+  selectedDate.value = day.date;
   editDate.value = day.date;
   editContent.value = getMergedTaskContent(day.date);
   showEditModal.value = true;
@@ -632,29 +930,30 @@ const getYearPercentage = (day: any) => {
   return Math.round((pastDays / totalDays) * 100);
 };
 
-// 组件挂载时获取任务数据
+// 组件挂载时加载任务、节假日及日期状态
 onMounted(() => {
   initTheme();
   fetchTasks();
+  fetchHolidays();
+  fetchDayStatuses();
   setTimeout(() => {
     scrollToToday();
   }, 100);
 
-  // 点击面板外部关闭
-  document.addEventListener('click', handlePanelClickOutside);
-
   todayCheckTimer = window.setInterval(() => {
     const now = new Date();
-    const nowStr = now.toISOString().split('T')[0];
+    const nowStr = getTodayStr();
     if (nowStr === todayStr.value) return;
 
     todayStr.value = nowStr;
 
-    if (showEditModal.value || showSummaryModal.value) return;
+    if (showEditModal.value || showSummaryModal.value || showSettingsModal.value
+      || showHolidayManager.value || showStatisticsModal.value) return;
 
     if (currentYear.value !== now.getFullYear() || currentMonth.value !== now.getMonth() + 1) return;
 
     currentDate.value = now;
+    selectedDate.value = nowStr;
     fetchTasks();
     setTimeout(() => {
       scrollToToday();
@@ -666,7 +965,6 @@ onBeforeUnmount(() => {
   if (todayCheckTimer !== undefined) {
     clearInterval(todayCheckTimer);
   }
-  document.removeEventListener('click', handlePanelClickOutside);
 });
 
 // 滚动到当日日期
@@ -809,6 +1107,7 @@ const getWeekNumberForDate = (date: Date) => {
 .calendar-header {
   display: flex;
   justify-content: space-between;
+  gap: 20px;
   align-items: center;
   margin-bottom: 30px;
   padding: 20px 30px;
@@ -846,44 +1145,39 @@ const getWeekNumberForDate = (date: Date) => {
   transform: translateY(0);
 }
 
-.export-buttons {
+.month-navigation,
+.header-actions {
   display: flex;
-  gap: 12px;
-  margin-left: 20px;
+  align-items: center;
 }
 
-.export-btn {
-  background: linear-gradient(135deg, rgba(var(--color-green-rgb), 0.15) 0%, rgba(16, 185, 129, 0.15) 100%);
-  border: 1px solid rgba(var(--color-green-rgb), 0.3);
-  padding: 10px 18px;
-  border-radius: 10px;
-  cursor: pointer;
-  color: var(--color-accent-green);
-  font-size: 13px;
-  font-weight: 600;
-  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+.month-navigation {
+  gap: 16px;
+}
+
+.header-actions {
+  gap: 12px;
+}
+
+.statistics-btn {
   display: flex;
   align-items: center;
   gap: 8px;
+  padding: 10px 16px;
+  color: var(--color-accent-green);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: rgba(var(--color-green-rgb), 0.1);
+  border: 1px solid rgba(var(--color-green-rgb), 0.3);
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.25s ease;
 }
 
-.export-btn:hover {
-  background: linear-gradient(135deg, rgba(var(--color-green-rgb), 0.3) 0%, rgba(16, 185, 129, 0.3) 100%);
-  border-color: rgba(var(--color-green-rgb), 0.6);
+.statistics-btn:hover {
+  background: rgba(var(--color-green-rgb), 0.18);
   transform: translateY(-2px);
-  box-shadow: 0 8px 24px rgba(var(--color-green-rgb), 0.3);
-}
-
-.export-btn.year {
-  background: linear-gradient(135deg, rgba(var(--color-orange-rgb), 0.15) 0%, rgba(234, 179, 8, 0.15) 100%);
-  border: 1px solid rgba(var(--color-orange-rgb), 0.3);
-  color: var(--color-accent-orange);
-}
-
-.export-btn.year:hover {
-  background: linear-gradient(135deg, rgba(var(--color-orange-rgb), 0.3) 0%, rgba(234, 179, 8, 0.3) 100%);
-  border-color: rgba(var(--color-orange-rgb), 0.6);
-  box-shadow: 0 8px 24px rgba(var(--color-orange-rgb), 0.3);
 }
 
 .header-title {
@@ -1110,9 +1404,148 @@ const getWeekNumberForDate = (date: Date) => {
   font-weight: 600;
 }
 
+.selected-day {
+  outline: 2px solid rgba(var(--color-cyan-rgb), 0.55);
+  outline-offset: 2px;
+}
+
+/* 日期状态配色：固定色值，避免主题变量映射导致补班与加班同色
+   法定节假日=蓝色，补班=橙色，请假=绿色，加班=红色，休息日=黄色，工作日=默认无色 */
+.day-cell.status-holiday {
+  background: linear-gradient(135deg, rgba(59, 130, 246, 0.2), rgba(37, 99, 235, 0.07));
+  border-color: rgba(59, 130, 246, 0.5);
+  border-left: 3px solid rgba(59, 130, 246, 0.9);
+}
+
+.day-cell.status-makeup {
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.18), rgba(234, 88, 12, 0.07));
+  border-color: rgba(249, 115, 22, 0.5);
+  border-left: 3px solid rgba(249, 115, 22, 0.9);
+}
+
+.day-cell.status-leave {
+  background: linear-gradient(135deg, rgba(34, 197, 94, 0.18), rgba(16, 185, 129, 0.07));
+  border-color: rgba(34, 197, 94, 0.5);
+  border-left: 3px solid rgba(34, 197, 94, 0.9);
+}
+
+.day-cell.status-overtime {
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(220, 38, 38, 0.07));
+  border-color: rgba(239, 68, 68, 0.5);
+  border-left: 3px solid rgba(239, 68, 68, 0.9);
+}
+
+.day-cell.status-rest {
+  background: linear-gradient(135deg, rgba(234, 179, 8, 0.2), rgba(250, 204, 21, 0.08));
+  border-color: rgba(234, 179, 8, 0.5);
+  border-left: 3px solid rgba(234, 179, 8, 0.9);
+}
+
+/* 当天保持原有高亮样式，优先于状态配色 */
+.day-cell.today {
+  background: var(--color-bg-today);
+  border: 2px solid var(--color-border-today);
+}
+
+/* 状态切换按钮：嵌在日期行中，居中且不换行 */
+.day-status-buttons {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1 1 auto;
+  flex-wrap: nowrap;
+  justify-content: center;
+  gap: 3px;
+  margin: 0 6px;
+  min-width: 0;
+}
+
+.day-status-btn {
+  padding: 1px 6px;
+  color: var(--color-text-muted);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
+  background: rgba(var(--color-cyan-rgb), 0.05);
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.day-status-btn:hover {
+  color: var(--color-text-secondary);
+  background: rgba(var(--color-cyan-rgb), 0.12);
+}
+
+.day-status-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* 状态按钮高亮配色与格子保持一致 */
+.day-status-btn.active.opt-workday {
+  color: var(--color-text-primary);
+  background: rgba(148, 163, 184, 0.2);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
+.day-status-btn.active.opt-makeup {
+  color: #ea580c;
+  background: rgba(249, 115, 22, 0.16);
+  border-color: rgba(249, 115, 22, 0.45);
+}
+
+.day-status-btn.active.opt-holiday {
+  color: #2563eb;
+  background: rgba(59, 130, 246, 0.16);
+  border-color: rgba(59, 130, 246, 0.45);
+}
+
+.day-status-btn.active.opt-leave {
+  color: #16a34a;
+  background: rgba(34, 197, 94, 0.16);
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.day-status-btn.active.opt-rest {
+  color: #ca8a04;
+  background: rgba(234, 179, 8, 0.18);
+  border-color: rgba(234, 179, 8, 0.5);
+}
+
+.day-status-btn.active.opt-overtime {
+  color: #dc2626;
+  background: rgba(239, 68, 68, 0.16);
+  border-color: rgba(239, 68, 68, 0.45);
+}
+
+.other-month .day-status-buttons {
+  opacity: 0.45;
+}
+
+/* 今天的日期行是渐变胶囊背景，按钮改为白色半透明以保证可读性 */
+.today .day-status-btn {
+  color: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.today .day-status-btn.active {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.32);
+  border-color: rgba(255, 255, 255, 0.6);
+}
+
+.today .weekday-label {
+  color: rgba(255, 255, 255, 0.85);
+}
+
 .day-number {
   font-weight: 700;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   position: relative;
   display: flex;
   justify-content: space-between;
@@ -1136,7 +1569,7 @@ const getWeekNumberForDate = (date: Date) => {
   color: white;
   padding: 8px 14px;
   border-radius: 24px;
-  margin-bottom: 16px;
+  margin-bottom: 8px;
   box-shadow: 0 4px 16px rgba(var(--color-cyan-rgb), 0.4);
 }
 
@@ -1654,12 +2087,7 @@ const getWeekNumberForDate = (date: Date) => {
   transform: translateY(0);
 }
 
-/* ===== 设置按钮 + 主题面板 ===== */
-.settings-wrap {
-  position: relative;
-  margin-left: 20px;
-}
-
+/* ===== 设置按钮与设置弹窗 ===== */
 .settings-btn {
   background: var(--color-nav-btn-bg);
   border: 1px solid var(--color-nav-btn-border);
@@ -1677,34 +2105,6 @@ const getWeekNumberForDate = (date: Date) => {
   transform: rotate(45deg);
   border-color: var(--color-accent-cyan);
   box-shadow: 0 4px 16px rgba(var(--color-cyan-rgb), 0.2);
-}
-
-.theme-panel {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: 0;
-  width: 220px;
-  background: var(--color-bg-modal);
-  border: 1px solid var(--color-border-modal);
-  border-radius: 14px;
-  padding: 8px;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
-  z-index: 500;
-  animation: themePanelIn 0.2s ease;
-}
-
-@keyframes themePanelIn {
-  from { opacity: 0; transform: translateY(-8px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-.theme-panel-title {
-  font-size: 12px;
-  color: var(--color-text-secondary);
-  font-weight: 600;
-  letter-spacing: 1px;
-  padding: 8px 10px 6px;
-  text-align: center;
 }
 
 .theme-option {
@@ -1756,6 +2156,137 @@ const getWeekNumberForDate = (date: Date) => {
 .theme-desc {
   font-size: 11px;
   color: var(--color-text-muted);
+}
+
+.settings-modal {
+  max-width: 680px;
+}
+
+.settings-body {
+  padding: 22px;
+  overflow-y: auto;
+}
+
+.settings-section + .settings-section {
+  margin-top: 26px;
+}
+
+.settings-section h4 {
+  margin-bottom: 12px;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 1px;
+}
+
+.settings-theme-grid,
+.data-management-grid {
+  display: grid;
+  gap: 10px;
+}
+
+.settings-theme-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.data-management-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.data-management-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 88px;
+  padding: 15px;
+  text-align: left;
+  background: rgba(var(--color-cyan-rgb), 0.06);
+  border: 1px solid var(--color-border-cell);
+  border-radius: 12px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.data-management-btn:hover {
+  background: rgba(var(--color-cyan-rgb), 0.12);
+  border-color: rgba(var(--color-cyan-rgb), 0.4);
+  transform: translateY(-2px);
+}
+
+.data-management-btn.holiday {
+  background: rgba(var(--color-orange-rgb), 0.08);
+  border-color: rgba(var(--color-orange-rgb), 0.28);
+}
+
+.data-management-btn.year {
+  background: rgba(var(--color-green-rgb), 0.07);
+  border-color: rgba(var(--color-green-rgb), 0.25);
+}
+
+.management-title {
+  color: var(--color-text-primary);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.management-desc {
+  color: var(--color-text-muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.statistics-modal {
+  max-width: 780px;
+}
+
+.statistics-body {
+  padding: 18px 20px 22px;
+  overflow-y: auto;
+}
+
+.statistics-tip {
+  margin-bottom: 14px;
+  color: var(--color-text-muted);
+  font-size: 12px;
+}
+
+.statistics-table {
+  width: 100%;
+  border-collapse: collapse;
+  overflow: hidden;
+  font-size: 13px;
+  border: 1px solid var(--color-border-cell);
+  border-radius: 10px;
+}
+
+.statistics-table th,
+.statistics-table td {
+  padding: 10px 14px;
+  text-align: center;
+  border-bottom: 1px solid var(--color-border-cell);
+}
+
+.statistics-table th:first-child,
+.statistics-table td:first-child {
+  text-align: left;
+}
+
+.statistics-table th {
+  color: var(--color-text-secondary);
+  font-weight: 600;
+  background: rgba(var(--color-cyan-rgb), 0.08);
+}
+
+.statistics-table tbody tr:nth-child(even) {
+  background: rgba(var(--color-cyan-rgb), 0.025);
+}
+
+.statistics-table tfoot td {
+  color: var(--color-accent-cyan);
+  font-weight: 700;
+  border-bottom: none;
+  background: rgba(var(--color-cyan-rgb), 0.07);
 }
 
 /* ===== 暖阳主题：Markdown 编辑器浅色适配 ===== */

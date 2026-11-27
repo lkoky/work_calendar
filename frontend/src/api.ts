@@ -36,6 +36,49 @@ export interface TaskCreate {
   task_type: string;
 }
 
+// 节假日保存参数，编码与中文名称可只填写其中一项
+export interface HolidayInput {
+  year: number;
+  day: string;
+  holidayCode?: string;
+  holidayCodeText?: string;
+  holidaySeq?: number;
+  workday: string;
+  status: number;
+}
+
+// 节假日完整数据
+export interface Holiday extends HolidayInput {
+  holidayId: number;
+  holidayCode: string;
+  holidayCodeText: string;
+  holidaySeq: number;
+}
+
+export type DayStatusType = 'workday' | 'makeup' | 'leave' | 'rest' | 'holiday' | 'overtime';
+
+// 单日状态数据
+export interface DayStatus {
+  date: string;
+  status: DayStatusType;
+}
+
+/**
+ * 从失败响应中提取后端返回的具体错误信息
+ */
+async function getResponseError(response: Response, fallback: string): Promise<Error> {
+  try {
+    const data = await response.json();
+    if (typeof data.detail === 'string') return new Error(data.detail);
+    if (Array.isArray(data.detail)) {
+      return new Error(data.detail.map((item: any) => item.msg || JSON.stringify(item)).join('；'));
+    }
+    return new Error(fallback);
+  } catch {
+    return new Error(fallback);
+  }
+}
+
 /**
  * 获取所有任务
  * @returns 任务列表
@@ -179,5 +222,108 @@ export async function saveWeekSummary(weekEndDate: string, summaryContent: strin
   } catch (error) {
     console.error('保存汇总失败:', error);
     throw error;
+  }
+}
+
+/**
+ * 获取节假日列表，可按年份筛选
+ */
+export async function getHolidays(year?: number): Promise<Holiday[]> {
+  const query = year === undefined ? '' : `?year=${year}`;
+  const response = await fetch(`${API_BASE_URL}/holidays${query}`);
+  if (!response.ok) {
+    throw await getResponseError(response, '获取节假日失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 新增一条节假日
+ */
+export async function createHoliday(holiday: HolidayInput): Promise<Holiday> {
+  const response = await fetch(`${API_BASE_URL}/holidays`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(holiday),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '新增节假日失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 更新指定节假日
+ */
+export async function updateHoliday(holidayId: number, holiday: HolidayInput): Promise<Holiday> {
+  const response = await fetch(`${API_BASE_URL}/holidays/${holidayId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(holiday),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '更新节假日失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 删除指定节假日
+ */
+export async function deleteHoliday(holidayId: number): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/holidays/${holidayId}`, { method: 'DELETE' });
+  if (!response.ok) {
+    throw await getResponseError(response, '删除节假日失败');
+  }
+}
+
+/**
+ * 批量导入规范化前的节假日 JSON 数据
+ */
+export async function importHolidays(holidays: HolidayInput[]): Promise<{ message: string; count: number }> {
+  const response = await fetch(`${API_BASE_URL}/holidays/import`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(holidays),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '导入节假日失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 获取所有人工设置的日期状态
+ */
+export async function getDayStatuses(): Promise<DayStatus[]> {
+  const response = await fetch(`${API_BASE_URL}/day-statuses`);
+  if (!response.ok) {
+    throw await getResponseError(response, '获取日期状态失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 保存指定日期的人工状态
+ */
+export async function saveDayStatus(date: string, status: DayStatusType): Promise<DayStatus> {
+  const response = await fetch(`${API_BASE_URL}/day-statuses`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ date, status }),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '保存日期状态失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 清除指定日期的人工状态
+ */
+export async function clearDayStatus(date: string): Promise<void> {
+  const response = await fetch(`${API_BASE_URL}/day-statuses/${date}`, { method: 'DELETE' });
+  if (!response.ok) {
+    throw await getResponseError(response, '恢复日期状态失败');
   }
 }

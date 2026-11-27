@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import sqlite3
 import os
+import datetime
 from pydantic import BaseModel
 from typing import List, Optional
 
@@ -29,6 +30,19 @@ app.add_middleware(
 
 # 数据库连接
 DB_PATH = os.path.join(os.path.dirname(__file__), 'work_calendar.db')
+
+# 法定节假日编码与名称，导入时可通过任意一项自动补齐另一项
+HOLIDAY_TYPES = {
+    'YD': '元旦',
+    'CJ': '春节',
+    'QMJ': '清明节',
+    'LDJ': '劳动节',
+    'DWJ': '端午节',
+    'ZQJ': '中秋节',
+    'GQJ': '国庆节',
+}
+HOLIDAY_NAME_TO_CODE = {name: code for code, name in HOLIDAY_TYPES.items()}
+DAY_STATUS_VALUES = {'workday', 'makeup', 'leave', 'rest', 'holiday', 'overtime'}
 
 def get_db():
     """
@@ -66,6 +80,33 @@ def init_db():
                 week_end_date TEXT NOT NULL UNIQUE,
                 summary_content TEXT,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+
+        # 创建法定节假日表，一天只配置一个节日，调休日期保存为关联日期
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS holidays (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                year INTEGER NOT NULL,
+                day TEXT NOT NULL UNIQUE,
+                holiday_code TEXT NOT NULL,
+                holiday_code_text TEXT NOT NULL,
+                holiday_seq INTEGER NOT NULL DEFAULT 1,
+                workday TEXT NOT NULL DEFAULT '',
+                status INTEGER NOT NULL DEFAULT 1,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_holidays_year ON holidays(year)")
+        cursor.execute("CREATE INDEX IF NOT EXISTS idx_holidays_workday ON holidays(workday)")
+
+        # 创建日期状态表，仅保存用户在默认日历规则上做出的状态选择
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS day_statuses (
+                date TEXT PRIMARY KEY,
+                status TEXT NOT NULL,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
@@ -135,6 +176,128 @@ class WeekSummary(WeekSummaryBase):
     
     class Config:
         from_attributes = True
+
+# 节假日数据模型，保留与导入模板一致的驼峰字段名
+class HolidayBase(BaseModel):
+    """
+    节假日导入及保存模型
+    """
+    year: int
+    day: str
+    holidayCode: Optional[str] = None
+    holidayCodeText: Optional[str] = None
+    holidaySeq: Optional[int] = None
+    workday: Optional[str] = ''
+    status: Optional[int] = 1
+
+class Holiday(HolidayBase):
+    """
+    节假日响应模型
+    """
+    holidayId: int
+    holidayCode: str
+    holidayCodeText: str
+    holidaySeq: int
+    workday: str
+    status: int
+
+class DayStatus(BaseModel):
+    """
+    单日状态保存模型
+    """
+    date: str
+    status: str
+
+
+def validate_date_string(value: str, field_name: str) -> str:
+    """
+    校验日期必须为有效的 YYYY-MM-DD 格式
+    """
+    try:
+        parsed = datetime.datetime.strptime(value, '%Y-%m-%d')
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=400, detail=f'{field_name}必须是有效的 YYYY-MM-DD 日期')
+    if parsed.strftime('%Y-%m-%d') != value:
+        raise HTTPException(status_code=400, detail=f'{field_name}必须是有效的 YYYY-MM-DD 日期')
+    return value
+
+
+def normalize_holiday(holiday: HolidayBase) -> dict:
+    """
+    校验节假日并通过编码或中文名称自动补齐完整枚举信息
+    """
+    day = validate_date_string(holiday.day, 'day')
+    parsed_day = datetime.datetime.strptime(day, '%Y-%m-%d')
+    if holiday.year != parsed_day.year:
+        raise HTTPException(status_code=400, detail=f'{day} 的 year 必须与日期年份一致')
+
+    code = (holiday.holidayCode or '').strip().upper()
+    name = (holiday.holidayCodeText or '').strip()
+    code_from_name = HOLIDAY_NAME_TO_CODE.get(name)
+    name_from_code = HOLIDAY_TYPES.get(code)
+
+    if code and not name_from_code:
+        raise HTTPException(status_code=400, detail=f'{day} 的 holidayCode 不受支持：{code}')
+    if name and not code_from_name:
+        raise HTTPException(status_code=400, detail=f'{day} 的 holidayCodeText 不受支持：{name}')
+    if not code and not name:
+        raise HTTPException(status_code=400, detail=f'{day} 必须填写 holidayCode 或 holidayCodeText')
+    if code and name and code != code_from_name:
+        raise HTTPException(status_code=400, detail=f'{day} 的节日编码与中文名称不匹配')
+
+    normalized_code = code or code_from_name
+    normalized_name = name or name_from_code
+    workday = (holiday.workday or '').strip()
+    if workday:
+        validate_date_string(workday, 'workday')
+    status = 1 if holiday.status is None else holiday.status
+    if status not in (0, 1):
+        raise HTTPException(status_code=400, detail=f'{day} 的 status 只能为 0 或 1')
+
+    return {
+        'year': holiday.year,
+        'day': day,
+        'holiday_code': normalized_code,
+        'holiday_code_text': normalized_name,
+        'holiday_seq': holiday.holidaySeq or 1,
+        'workday': workday,
+        'status': status,
+    }
+
+
+def holiday_row_to_dict(row: sqlite3.Row) -> dict:
+    """
+    将数据库节假日行转换为导入模板对应的驼峰字段
+    """
+    return {
+        'holidayId': row['id'],
+        'year': row['year'],
+        'day': row['day'],
+        'holidayCode': row['holiday_code'],
+        'holidayCodeText': row['holiday_code_text'],
+        'holidaySeq': row['holiday_seq'],
+        'workday': row['workday'],
+        'status': row['status'],
+    }
+
+
+def resequence_holidays(cursor: sqlite3.Cursor, years: set):
+    """
+    按年份、节日和日期重新生成从 1 开始的连续序号
+    """
+    for year in years:
+        cursor.execute(
+            "SELECT id, holiday_code FROM holidays WHERE year = ? ORDER BY holiday_code, day, id",
+            (year,)
+        )
+        sequences = {}
+        for row in cursor.fetchall():
+            code = row['holiday_code']
+            sequences[code] = sequences.get(code, 0) + 1
+            cursor.execute(
+                "UPDATE holidays SET holiday_seq = ? WHERE id = ?",
+                (sequences[code], row['id'])
+            )
 
 # API接口
 @app.get("/api/tasks", response_model=List[Task])
@@ -568,6 +731,207 @@ def regenerate_week_summary(week_end_date: str):
         cursor.execute("SELECT * FROM week_summaries WHERE id = ?", (summary_id,))
         result = cursor.fetchone()
         return dict(result)
+    finally:
+        conn.close()
+
+# 节假日与日期状态API
+@app.get("/api/holidays", response_model=List[Holiday])
+def get_holidays(year: Optional[int] = None):
+    """
+    按日期顺序获取全部或指定年份的节假日
+    """
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        if year is None:
+            cursor.execute("SELECT * FROM holidays ORDER BY day, id")
+        else:
+            cursor.execute("SELECT * FROM holidays WHERE year = ? ORDER BY day, id", (year,))
+        return [holiday_row_to_dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/holidays", response_model=Holiday)
+def create_holiday(holiday: HolidayBase):
+    """
+    新增节假日并自动维护该年度各节日的日期序号
+    """
+    data = normalize_holiday(holiday)
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT id FROM holidays WHERE day = ?", (data['day'],))
+        if cursor.fetchone():
+            raise HTTPException(status_code=400, detail=f"{data['day']} 已存在节假日，请直接编辑")
+        cursor.execute(
+            """
+            INSERT INTO holidays
+                (year, day, holiday_code, holiday_code_text, holiday_seq, workday, status)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                data['year'], data['day'], data['holiday_code'], data['holiday_code_text'],
+                data['holiday_seq'], data['workday'], data['status']
+            )
+        )
+        holiday_id = cursor.lastrowid
+        resequence_holidays(cursor, {data['year']})
+        conn.commit()
+        cursor.execute("SELECT * FROM holidays WHERE id = ?", (holiday_id,))
+        return holiday_row_to_dict(cursor.fetchone())
+    finally:
+        conn.close()
+
+
+@app.post("/api/holidays/import")
+def import_holidays(holidays: List[HolidayBase]):
+    """
+    批量导入节假日，同一天重复导入时更新已有记录
+    """
+    if not holidays:
+        raise HTTPException(status_code=400, detail='导入内容不能为空')
+    normalized = [normalize_holiday(holiday) for holiday in holidays]
+    years = {item['year'] for item in normalized}
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        for data in normalized:
+            cursor.execute(
+                """
+                INSERT INTO holidays
+                    (year, day, holiday_code, holiday_code_text, holiday_seq, workday, status)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT(day) DO UPDATE SET
+                    year = excluded.year,
+                    holiday_code = excluded.holiday_code,
+                    holiday_code_text = excluded.holiday_code_text,
+                    holiday_seq = excluded.holiday_seq,
+                    workday = excluded.workday,
+                    status = excluded.status,
+                    updated_at = CURRENT_TIMESTAMP
+                """,
+                (
+                    data['year'], data['day'], data['holiday_code'], data['holiday_code_text'],
+                    data['holiday_seq'], data['workday'], data['status']
+                )
+            )
+        resequence_holidays(cursor, years)
+        conn.commit()
+        return {'message': f'成功导入 {len(normalized)} 条节假日', 'count': len(normalized)}
+    except Exception:
+        conn.rollback()
+        raise
+    finally:
+        conn.close()
+
+
+@app.put("/api/holidays/{holiday_id}", response_model=Holiday)
+def update_holiday(holiday_id: int, holiday: HolidayBase):
+    """
+    更新指定节假日并重新排序年度节日序号
+    """
+    data = normalize_holiday(holiday)
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM holidays WHERE id = ?", (holiday_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail='节假日不存在')
+        cursor.execute("SELECT id FROM holidays WHERE day = ? AND id != ?", (data['day'], holiday_id))
+        if cursor.fetchone():
+            raise HTTPException(status_code=400, detail=f"{data['day']} 已存在其他节假日")
+        cursor.execute(
+            """
+            UPDATE holidays SET
+                year = ?, day = ?, holiday_code = ?, holiday_code_text = ?,
+                holiday_seq = ?, workday = ?, status = ?, updated_at = CURRENT_TIMESTAMP
+            WHERE id = ?
+            """,
+            (
+                data['year'], data['day'], data['holiday_code'], data['holiday_code_text'],
+                data['holiday_seq'], data['workday'], data['status'], holiday_id
+            )
+        )
+        resequence_holidays(cursor, {existing['year'], data['year']})
+        conn.commit()
+        cursor.execute("SELECT * FROM holidays WHERE id = ?", (holiday_id,))
+        return holiday_row_to_dict(cursor.fetchone())
+    finally:
+        conn.close()
+
+
+@app.delete("/api/holidays/{holiday_id}")
+def delete_holiday(holiday_id: int):
+    """
+    删除节假日并补齐同年度同节日的后续序号
+    """
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT year FROM holidays WHERE id = ?", (holiday_id,))
+        existing = cursor.fetchone()
+        if not existing:
+            raise HTTPException(status_code=404, detail='节假日不存在')
+        cursor.execute("DELETE FROM holidays WHERE id = ?", (holiday_id,))
+        resequence_holidays(cursor, {existing['year']})
+        conn.commit()
+        return {'message': '节假日删除成功'}
+    finally:
+        conn.close()
+
+
+@app.get("/api/day-statuses", response_model=List[DayStatus])
+def get_day_statuses():
+    """
+    获取全部人工选择的日期状态
+    """
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT date, status FROM day_statuses ORDER BY date")
+        return [dict(row) for row in cursor.fetchall()]
+    finally:
+        conn.close()
+
+
+@app.post("/api/day-statuses", response_model=DayStatus)
+def save_day_status(day_status: DayStatus):
+    """
+    创建或更新指定日期的人工状态
+    """
+    validate_date_string(day_status.date, 'date')
+    if day_status.status not in DAY_STATUS_VALUES:
+        raise HTTPException(status_code=400, detail='不支持的日期状态')
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO day_statuses (date, status) VALUES (?, ?)
+            ON CONFLICT(date) DO UPDATE SET status = excluded.status, updated_at = CURRENT_TIMESTAMP
+            """,
+            (day_status.date, day_status.status)
+        )
+        conn.commit()
+        return day_status
+    finally:
+        conn.close()
+
+
+@app.delete("/api/day-statuses/{date}")
+def delete_day_status(date: str):
+    """
+    清除指定日期的人工状态，恢复日历默认规则
+    """
+    validate_date_string(date, 'date')
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("DELETE FROM day_statuses WHERE date = ?", (date,))
+        conn.commit()
+        return {'message': '日期状态已恢复默认'}
     finally:
         conn.close()
 
