@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 import sqlite3
 import os
+import hashlib
 import datetime
 from pydantic import BaseModel
 from typing import List, Optional
@@ -110,6 +111,14 @@ def init_db():
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+
+        # 创建应用设置表，用于保存访问密码 PIN 等键值配置
+        cursor.execute("""
+            CREATE TABLE IF NOT EXISTS app_settings (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+            )
+        """)
         
         conn.commit()
     finally:
@@ -207,6 +216,70 @@ class DayStatus(BaseModel):
     """
     date: str
     status: str
+
+
+class PinPayload(BaseModel):
+    """
+    访问密码 PIN 请求模型
+    """
+    pin: str
+
+
+class PinChangePayload(BaseModel):
+    """
+    修改访问密码 PIN 请求模型
+    """
+    old_pin: str
+    new_pin: str
+
+
+def hash_pin(pin: str, salt: str) -> str:
+    """
+    使用盐值对 PIN 做 SHA-256 哈希，避免明文存储
+    """
+    return hashlib.sha256((salt + pin).encode('utf-8')).hexdigest()
+
+
+def get_setting(key: str, default: Optional[str] = None) -> Optional[str]:
+    """
+    读取应用设置中的指定键值
+    """
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute("SELECT value FROM app_settings WHERE key = ?", (key,))
+        row = cursor.fetchone()
+        return row['value'] if row else default
+    finally:
+        conn.close()
+
+
+def set_setting(key: str, value: str) -> None:
+    """
+    写入或更新应用设置中的指定键值
+    """
+    conn = get_db()
+    try:
+        cursor = conn.cursor()
+        cursor.execute(
+            """
+            INSERT INTO app_settings (key, value) VALUES (?, ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (key, value)
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def validate_pin(pin: str) -> str:
+    """
+    校验访问密码必须为 4~6 位数字
+    """
+    if not pin or not pin.isdigit() or not (4 <= len(pin) <= 6):
+        raise HTTPException(status_code=400, detail='PIN 必须是 4~6 位数字')
+    return pin
 
 
 def validate_date_string(value: str, field_name: str) -> str:
@@ -934,6 +1007,60 @@ def delete_day_status(date: str):
         return {'message': '日期状态已恢复默认'}
     finally:
         conn.close()
+
+
+# 访问密码 PIN 相关接口
+@app.get("/api/auth/status")
+def auth_status():
+    """
+    查询是否已设置访问密码 PIN
+    """
+    return {'hasPin': bool(get_setting('pin_hash'))}
+
+
+@app.post("/api/auth/setup")
+def auth_setup(payload: PinPayload):
+    """
+    首次设置访问密码 PIN，仅在尚未设置时允许
+    """
+    validate_pin(payload.pin)
+    if get_setting('pin_hash'):
+        raise HTTPException(status_code=400, detail='PIN 已设置，请直接验证')
+    salt = os.urandom(16).hex()
+    set_setting('pin_salt', salt)
+    set_setting('pin_hash', hash_pin(payload.pin, salt))
+    return {'message': 'PIN 设置成功'}
+
+
+@app.post("/api/auth/verify")
+def auth_verify(payload: PinPayload):
+    """
+    验证访问密码 PIN，返回是否匹配
+    """
+    pin_hash = get_setting('pin_hash', '')
+    if not pin_hash:
+        raise HTTPException(status_code=400, detail='尚未设置 PIN')
+    salt = get_setting('pin_salt', '')
+    return {'valid': hash_pin(payload.pin, salt) == pin_hash}
+
+
+@app.post("/api/auth/change")
+def auth_change(payload: PinChangePayload):
+    """
+    修改访问密码 PIN，需先验证旧 PIN
+    """
+    validate_pin(payload.new_pin)
+    pin_hash = get_setting('pin_hash', '')
+    if not pin_hash:
+        raise HTTPException(status_code=400, detail='尚未设置 PIN')
+    salt = get_setting('pin_salt', '')
+    if hash_pin(payload.old_pin, salt) != pin_hash:
+        raise HTTPException(status_code=400, detail='旧 PIN 验证失败')
+    new_salt = os.urandom(16).hex()
+    set_setting('pin_salt', new_salt)
+    set_setting('pin_hash', hash_pin(payload.new_pin, new_salt))
+    return {'message': 'PIN 修改成功'}
+
 
 if __name__ == "__main__":
     import uvicorn

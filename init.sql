@@ -50,3 +50,9 @@ CREATE TABLE IF NOT EXISTS day_statuses (
     status TEXT NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+
+-- 创建应用设置表，保存访问密码 PIN 等键值配置
+CREATE TABLE IF NOT EXISTS app_settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);

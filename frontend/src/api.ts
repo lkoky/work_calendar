@@ -327,3 +327,59 @@ export async function clearDayStatus(date: string): Promise<void> {
     throw await getResponseError(response, '恢复日期状态失败');
   }
 }
+
+/**
+ * 查询是否已设置访问密码 PIN
+ */
+export async function getAuthStatus(): Promise<{ hasPin: boolean }> {
+  const response = await fetch(`${API_BASE_URL}/auth/status`);
+  if (!response.ok) {
+    throw await getResponseError(response, '查询密码状态失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 首次设置访问密码 PIN
+ */
+export async function setupPin(pin: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE_URL}/auth/setup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '设置密码失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 验证访问密码 PIN
+ */
+export async function verifyPin(pin: string): Promise<{ valid: boolean }> {
+  const response = await fetch(`${API_BASE_URL}/auth/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ pin }),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '验证密码失败');
+  }
+  return await response.json();
+}
+
+/**
+ * 修改访问密码 PIN
+ */
+export async function changePin(oldPin: string, newPin: string): Promise<{ message: string }> {
+  const response = await fetch(`${API_BASE_URL}/auth/change`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ old_pin: oldPin, new_pin: newPin }),
+  });
+  if (!response.ok) {
+    throw await getResponseError(response, '修改密码失败');
+  }
+  return await response.json();
+}

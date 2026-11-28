@@ -30,6 +30,12 @@
           </svg>
           统计报表
         </button>
+        <button @click="lockSystem" class="lock-btn" title="锁定系统">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+        </button>
         <button @click="openSettings" class="settings-btn" :title="'设置 · 当前主题：' + themeLabel">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"></circle>
@@ -286,6 +292,15 @@
           </div>
         </section>
         <section class="settings-section">
+          <h4>基础设置</h4>
+          <div class="data-management-grid">
+            <button class="data-management-btn" @click="openChangePin">
+              <span class="management-title">修改密码</span>
+              <span class="management-desc">修改访问系统的 PIN 密码</span>
+            </button>
+          </div>
+        </section>
+        <section class="settings-section">
           <h4>数据管理</h4>
           <div class="data-management-grid">
             <button class="data-management-btn holiday" @click="openHolidayManager">
@@ -362,6 +377,102 @@
     @changed="fetchHolidays"
     @close="showHolidayManager = false"
   />
+
+  <!-- 首次设置访问密码 PIN -->
+  <div v-if="showSetupPinModal" class="modal-overlay">
+    <div class="modal-content pin-modal">
+      <div class="modal-header">
+        <h3>设置访问密码</h3>
+      </div>
+      <div class="pin-body">
+        <p class="pin-tip">首次使用，请设置 4~6 位数字 PIN 密码用于保护数据。</p>
+        <div class="pin-field">
+          <label>输入 PIN</label>
+          <input
+            v-model="setupPinValue"
+            type="password"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="4~6 位数字"
+          />
+        </div>
+        <div class="pin-field">
+          <label>确认 PIN</label>
+          <input
+            v-model="setupPinConfirm"
+            type="password"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="再次输入 PIN"
+            @keyup.enter="submitSetupPin"
+          />
+        </div>
+        <button class="pin-primary-btn" @click="submitSetupPin">确认设置</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 锁定蒙层，需输入 PIN 解锁 -->
+  <div v-if="showUnlockModal" class="modal-overlay lock-overlay">
+    <div class="modal-content pin-modal">
+      <div class="modal-header">
+        <h3>系统已锁定</h3>
+      </div>
+      <div class="pin-body">
+        <p class="pin-tip">请输入 PIN 密码解锁后才能继续使用。</p>
+        <div class="pin-field">
+          <label>PIN 密码</label>
+          <input
+            v-model="unlockPinValue"
+            type="password"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="请输入 PIN"
+            autofocus
+            @keyup.enter="submitUnlock"
+          />
+        </div>
+        <button class="pin-primary-btn" @click="submitUnlock">解锁</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 修改访问密码 PIN -->
+  <div v-if="showChangePinModal" class="modal-overlay" @click.self="showChangePinModal = false">
+    <div class="modal-content pin-modal">
+      <div class="modal-header">
+        <h3>修改密码</h3>
+        <button @click="showChangePinModal = false" class="close-btn">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="pin-body">
+        <div class="pin-field">
+          <label>旧 PIN</label>
+          <input v-model="oldPinValue" type="password" inputmode="numeric" maxlength="6" placeholder="请输入旧 PIN" />
+        </div>
+        <div class="pin-field">
+          <label>新 PIN</label>
+          <input v-model="newPinValue" type="password" inputmode="numeric" maxlength="6" placeholder="4~6 位数字" />
+        </div>
+        <div class="pin-field">
+          <label>确认新 PIN</label>
+          <input
+            v-model="newPinConfirm"
+            type="password"
+            inputmode="numeric"
+            maxlength="6"
+            placeholder="再次输入新 PIN"
+            @keyup.enter="submitChangePin"
+          />
+        </div>
+        <button class="pin-primary-btn" @click="submitChangePin">确认修改</button>
+      </div>
+    </div>
+  </div>
 </template>
 
 <script setup lang="ts">
@@ -375,6 +486,10 @@ import {
   getHolidays,
   getDayStatuses,
   saveDayStatus,
+  getAuthStatus,
+  setupPin,
+  verifyPin,
+  changePin,
   type Holiday,
   type DayStatusType,
 } from '../api';
@@ -430,6 +545,17 @@ const showSettingsModal = ref(false);
 const showHolidayManager = ref(false);
 const showStatisticsModal = ref(false);
 
+// ===== 访问密码 PIN 相关状态 =====
+const showSetupPinModal = ref(false);
+const showUnlockModal = ref(false);
+const showChangePinModal = ref(false);
+const setupPinValue = ref('');
+const setupPinConfirm = ref('');
+const unlockPinValue = ref('');
+const oldPinValue = ref('');
+const newPinValue = ref('');
+const newPinConfirm = ref('');
+
 // 周汇总弹窗
 const showSummaryModal = ref(false);
 const summaryDate = ref('');
@@ -466,6 +592,120 @@ const initTheme = () => {
 const openHolidayManager = () => {
   showSettingsModal.value = false;
   showHolidayManager.value = true;
+};
+
+// ===== 访问密码 PIN 逻辑 =====
+const PIN_UNLOCK_KEY = 'work_calendar_unlocked_date';
+
+/** 判断今天是否已通过 PIN 验证 */
+const isUnlockedToday = (): boolean => {
+  return localStorage.getItem(PIN_UNLOCK_KEY) === getTodayStr();
+};
+
+/** 标记今天已通过 PIN 验证 */
+const markUnlockedToday = () => {
+  localStorage.setItem(PIN_UNLOCK_KEY, getTodayStr());
+};
+
+/** 锁定系统：显示锁定蒙层 */
+const lockSystem = () => {
+  showUnlockModal.value = true;
+  unlockPinValue.value = '';
+};
+
+/** 校验 PIN 是否为 4~6 位数字 */
+const isValidPin = (pin: string): boolean => /^\d{4,6}$/.test(pin);
+
+/** 初始化访问密码：首次设置 PIN，或每日首次验证 */
+const initAuth = async () => {
+  try {
+    const { hasPin } = await getAuthStatus();
+    if (!hasPin) {
+      showSetupPinModal.value = true;
+    } else if (!isUnlockedToday()) {
+      showUnlockModal.value = true;
+    }
+  } catch (error) {
+    console.error('获取密码状态失败:', error);
+  }
+};
+
+/** 提交首次设置的 PIN */
+const submitSetupPin = async () => {
+  const pin = setupPinValue.value.trim();
+  if (!isValidPin(pin)) {
+    alert('PIN 必须是 4~6 位数字');
+    return;
+  }
+  if (pin !== setupPinConfirm.value.trim()) {
+    alert('两次输入的 PIN 不一致');
+    return;
+  }
+  try {
+    await setupPin(pin);
+    markUnlockedToday();
+    showSetupPinModal.value = false;
+    setupPinValue.value = '';
+    setupPinConfirm.value = '';
+  } catch (error) {
+    alert(error instanceof Error ? error.message : '设置密码失败');
+  }
+};
+
+/** 提交解锁 PIN 验证 */
+const submitUnlock = async () => {
+  const pin = unlockPinValue.value.trim();
+  if (!isValidPin(pin)) {
+    alert('PIN 必须是 4~6 位数字');
+    return;
+  }
+  try {
+    const { valid } = await verifyPin(pin);
+    if (valid) {
+      markUnlockedToday();
+      showUnlockModal.value = false;
+      unlockPinValue.value = '';
+    } else {
+      alert('PIN 错误，请重试');
+      unlockPinValue.value = '';
+    }
+  } catch (error) {
+    alert(error instanceof Error ? error.message : '验证失败');
+  }
+};
+
+/** 从设置中打开修改密码弹窗 */
+const openChangePin = () => {
+  showSettingsModal.value = false;
+  showChangePinModal.value = true;
+  oldPinValue.value = '';
+  newPinValue.value = '';
+  newPinConfirm.value = '';
+};
+
+/** 提交修改密码 */
+const submitChangePin = async () => {
+  const oldPin = oldPinValue.value.trim();
+  const newPin = newPinValue.value.trim();
+  if (!isValidPin(newPin)) {
+    alert('新 PIN 必须是 4~6 位数字');
+    return;
+  }
+  if (newPin !== newPinConfirm.value.trim()) {
+    alert('两次输入的新 PIN 不一致');
+    return;
+  }
+  try {
+    await changePin(oldPin, newPin);
+    markUnlockedToday();
+    showChangePinModal.value = false;
+    oldPinValue.value = '';
+    newPinValue.value = '';
+    newPinConfirm.value = '';
+    alert('密码修改成功');
+  } catch (error) {
+    alert(error instanceof Error ? error.message : '修改密码失败');
+  }
 };
 
 // Markdown 编辑器工具栏配置
@@ -933,6 +1173,7 @@ const getYearPercentage = (day: any) => {
 // 组件挂载时加载任务、节假日及日期状态
 onMounted(() => {
   initTheme();
+  initAuth();
   fetchTasks();
   fetchHolidays();
   fetchDayStatuses();
@@ -1764,6 +2005,75 @@ const getWeekNumberForDate = (date: Date) => {
   flex: 1;
 }
 
+/* ===== 访问密码 PIN 弹窗 ===== */
+.pin-modal {
+  max-width: 400px;
+}
+
+.pin-body {
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.pin-tip {
+  margin: 0;
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.pin-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pin-field label {
+  color: var(--color-text-primary);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.pin-field input {
+  padding: 11px 14px;
+  font-size: 15px;
+  letter-spacing: 4px;
+  color: var(--color-text-primary);
+  background: var(--color-bg-modal);
+  border: 1px solid var(--color-border-cell);
+  border-radius: 10px;
+  outline: none;
+  transition: border-color 0.25s ease;
+}
+
+.pin-field input:focus {
+  border-color: var(--color-accent-cyan);
+  box-shadow: 0 0 0 3px rgba(var(--color-cyan-rgb), 0.15);
+}
+
+.pin-primary-btn {
+  margin-top: 4px;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  color: #fff;
+  background: var(--color-accent-cyan);
+  border: none;
+  border-radius: 10px;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.pin-primary-btn:hover {
+  filter: brightness(1.1);
+}
+
+.lock-overlay {
+  z-index: 2000;
+}
+
 .modal-task-section {
   margin-bottom: 0;
 }
@@ -2088,6 +2398,25 @@ const getWeekNumberForDate = (date: Date) => {
 }
 
 /* ===== 设置按钮与设置弹窗 ===== */
+.lock-btn {
+  background: var(--color-nav-btn-bg);
+  border: 1px solid var(--color-nav-btn-border);
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: var(--color-accent-purple);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.3s ease;
+}
+
+.lock-btn:hover {
+  border-color: var(--color-accent-purple);
+  box-shadow: 0 4px 16px rgba(var(--color-purple-rgb), 0.2);
+  transform: translateY(-2px);
+}
+
 .settings-btn {
   background: var(--color-nav-btn-bg);
   border: 1px solid var(--color-nav-btn-border);
