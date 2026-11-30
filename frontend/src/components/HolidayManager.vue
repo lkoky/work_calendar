@@ -278,7 +278,15 @@ const saveEdit = async () => {
   isSaving.value = true;
   errorMessage.value = '';
   try {
-    await updateHoliday(editingId.value, editForm.value);
+    // 名称由后端根据编码自动补全，避免下拉框改码后名称仍为旧值导致的“编码与名称不匹配”
+    await updateHoliday(editingId.value, {
+      year: editForm.value.year,
+      day: editForm.value.day,
+      holidayCode: editForm.value.holidayCode,
+      holidaySeq: editForm.value.holidaySeq,
+      workday: editForm.value.workday || '',
+      status: editForm.value.status,
+    });
     cancelEdit();
     successMessage.value = '节假日保存成功';
     emit('changed');
@@ -575,9 +583,20 @@ button:disabled {
   color-scheme: dark;
 }
 
+/* 修复原生下拉列表在部分浏览器下白底白字导致选项空白 */
+.holiday-table select option {
+  color: #e5e7eb;
+  background-color: #1b2142;
+}
+
 [data-theme="sunny"] .holiday-table input,
 [data-theme="sunny"] .holiday-table select {
   color-scheme: light;
+}
+
+[data-theme="sunny"] .holiday-table select option {
+  color: #1f2937;
+  background-color: #ffffff;
 }
 
 .action-column {

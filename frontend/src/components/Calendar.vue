@@ -21,7 +21,7 @@
       </div>
 
       <div class="header-actions">
-        <button @click="showStatisticsModal = true" class="statistics-btn">
+        <button @click="openStatistics" class="statistics-btn">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="4" y1="20" x2="4" y2="10"></line>
             <line x1="10" y1="20" x2="10" y2="4"></line>
@@ -325,7 +325,19 @@
   <div v-if="showStatisticsModal" class="modal-overlay" @click.self="showStatisticsModal = false">
     <div class="modal-content statistics-modal">
       <div class="modal-header">
-        <h3>{{ currentYear }} 年统计报表</h3>
+        <div class="statistics-year-nav">
+          <button @click="changeStatisticsYear(-1)" class="year-nav-btn" title="上一年">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+          <h3>{{ statisticsYear }} 年统计报表</h3>
+          <button @click="changeStatisticsYear(1)" class="year-nav-btn" title="下一年">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="9 18 15 12 9 6"></polyline>
+            </svg>
+          </button>
+        </div>
         <button @click="showStatisticsModal = false" class="close-btn">
           <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -544,6 +556,7 @@ const editContent = ref('');
 const showSettingsModal = ref(false);
 const showHolidayManager = ref(false);
 const showStatisticsModal = ref(false);
+const statisticsYear = ref(new Date().getFullYear());
 
 // ===== 访问密码 PIN 相关状态 =====
 const showSetupPinModal = ref(false);
@@ -571,6 +584,17 @@ const themeLabel = computed(() => THEME_LABEL[currentTheme.value]);
 /** 打开设置弹窗 */
 const openSettings = () => {
   showSettingsModal.value = true;
+};
+
+/** 打开统计报表：默认展示当前年份 */
+const openStatistics = () => {
+  statisticsYear.value = currentYear.value;
+  showStatisticsModal.value = true;
+};
+
+/** 切换统计报表年份 */
+const changeStatisticsYear = (delta: number) => {
+  statisticsYear.value += delta;
 };
 
 /** 应用指定主题：设置 data-theme + 持久化到 localStorage */
@@ -868,11 +892,12 @@ const yearlyStatistics = computed(() => {
     overtime: number;
     total: number;
   }>;
+  const year = statisticsYear.value;
   for (let month = 1; month <= 12; month++) {
-    const daysInMonth = new Date(currentYear.value, month, 0).getDate();
+    const daysInMonth = new Date(year, month, 0).getDate();
     const item = { month, workday: 0, leave: 0, rest: 0, overtime: 0, total: daysInMonth };
     for (let day = 1; day <= daysInMonth; day++) {
-      const date = formatDateString(new Date(currentYear.value, month - 1, day));
+      const date = formatDateString(new Date(year, month - 1, day));
       const status = getDayStateInfo(date).currentStatus;
       if (status === 'workday' || status === 'makeup') item.workday++;
       else if (status === 'leave') item.leave++;
@@ -2567,6 +2592,36 @@ const getWeekNumberForDate = (date: Date) => {
 
 .statistics-modal {
   max-width: 780px;
+}
+
+.statistics-year-nav {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.statistics-year-nav h3 {
+  min-width: 160px;
+  text-align: center;
+}
+
+.year-nav-btn {
+  background: rgba(var(--color-cyan-rgb), 0.08);
+  border: 1px solid var(--color-border-cell);
+  border-radius: 8px;
+  color: var(--color-accent-cyan);
+  width: 32px;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.year-nav-btn:hover {
+  background: rgba(var(--color-cyan-rgb), 0.18);
+  border-color: var(--color-accent-cyan);
 }
 
 .statistics-body {
